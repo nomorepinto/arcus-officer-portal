@@ -11,6 +11,7 @@ import {
 const projectLinks = [
   "https://github.com/nomorepinto/open-karaoke",
   "https://github.com/nomorepinto/rn-mic-passthru",
+  "https://github.com/nomorepinto/arcus-officer-portal"
 ] as const
 
 function ProjectCardLoading() {
