@@ -1,41 +1,32 @@
-import { Badge } from "@/components/ui/badge"
+"use client"
+
 import {
   Card,
-  CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Progress,
-  ProgressLabel,
-  ProgressValue,
-} from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
-import {
-  type CurrentBudget,
-  formatCurrency,
-} from "@/lib/budget-data"
+import { formatCurrency } from "@/lib/budget-data"
+import { useBudgetStore } from "@/stores/budget-store"
 import { cn } from "@/lib/utils"
 
 type CurrentBudgetCardProps = {
-  budget: CurrentBudget
   className?: string
 }
 
-export function CurrentBudgetCard({ budget, className }: CurrentBudgetCardProps) {
-  const spentPercent = Math.round((budget.spent / budget.total) * 100)
+export function CurrentBudgetCard({ className }: CurrentBudgetCardProps) {
+  const budget = useBudgetStore((state) => state.budget)
 
   return (
     <Card className={cn("flex min-h-0 flex-[1] flex-col", className)}>
+      <CardHeader>
+        <CardTitle>Remaining Balance</CardTitle>
+      </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between gap-6">
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Remaining balance</p>
-          <p className="font-heading text-4xl font-semibold tracking-tight">
-            {formatCurrency(budget.remaining)}
-          </p>
-        </div>
+        <p className="font-heading text-4xl font-semibold tracking-tight">
+          {formatCurrency(budget.remaining)}
+        </p>
         <Separator />
 
         <div className="grid grid-cols-3 gap-4">

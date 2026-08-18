@@ -1,8 +1,11 @@
+"use client"
+
+import { AddTransactionDialog } from "@/components/budget/add-transaction-dialog"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
-  CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -15,15 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  type BudgetTransaction,
-  formatBudgetDate,
-  formatCurrency,
-} from "@/lib/budget-data"
+import { formatBudgetDate, formatCurrency } from "@/lib/budget-data"
+import { useBudgetStore } from "@/stores/budget-store"
 import { cn } from "@/lib/utils"
 
 type BudgetTransactionsProps = {
-  transactions: BudgetTransaction[]
   className?: string
 }
 
@@ -39,17 +38,14 @@ const transactionTypeVariants = {
   adjustment: "outline",
 } as const
 
-export function BudgetTransactions({
-  transactions,
-  className,
-}: BudgetTransactionsProps) {
+export function BudgetTransactions({ className }: BudgetTransactionsProps) {
+  const transactions = useBudgetStore((state) => state.transactions)
+  const addTransaction = useBudgetStore((state) => state.addTransaction)
+
   return (
     <Card className={cn("flex min-h-0 flex-[1] flex-col", className)}>
       <CardHeader>
         <CardTitle>Transaction History</CardTitle>
-        <CardDescription>
-          Budget activity, expenses, and adjustments
-        </CardDescription>
       </CardHeader>
       <CardContent className="min-h-0 flex-1">
         <ScrollArea className="h-full">
@@ -83,6 +79,9 @@ export function BudgetTransactions({
           </Table>
         </ScrollArea>
       </CardContent>
+      <CardFooter>
+        <AddTransactionDialog onAdd={addTransaction} />
+      </CardFooter>
     </Card>
   )
 }
