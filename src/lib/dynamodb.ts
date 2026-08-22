@@ -1,19 +1,29 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb"
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb"
 
-const region = process.env.AWS_REGION
-const tableName = process.env.DYNAMODB_TABLE_NAME
+const region = process.env.PRIVATE_AWS_REGION
+const accessKeyId = process.env.PRIVATE_AWS_ACCESS_KEY_ID
+const secretAccessKey = process.env.PRIVATE_AWS_SECRET_ACCESS_KEY
+const tableName = process.env.PRIVATE_DYNAMODB_TABLE_NAME
 
 if (!region) {
-  console.warn("AWS_REGION is not set")
+  console.warn("PRIVATE_AWS_REGION is not set")
 }
 
 if (!tableName) {
-  console.warn("DYNAMODB_TABLE_NAME is not set")
+  console.warn("PRIVATE_DYNAMODB_TABLE_NAME is not set")
 }
 
 const client = new DynamoDBClient({
   region,
+  ...(accessKeyId && secretAccessKey
+    ? {
+        credentials: {
+          accessKeyId,
+          secretAccessKey,
+        },
+      }
+    : {}),
 })
 
 export const docClient = DynamoDBDocumentClient.from(client, {
@@ -23,9 +33,9 @@ export const docClient = DynamoDBDocumentClient.from(client, {
 })
 
 export function getTableName() {
-  if (!process.env.DYNAMODB_TABLE_NAME) {
-    throw new Error("DYNAMODB_TABLE_NAME is not set")
+  if (!process.env.PRIVATE_DYNAMODB_TABLE_NAME) {
+    throw new Error("PRIVATE_DYNAMODB_TABLE_NAME is not set")
   }
 
-  return process.env.DYNAMODB_TABLE_NAME
+  return process.env.PRIVATE_DYNAMODB_TABLE_NAME
 }
