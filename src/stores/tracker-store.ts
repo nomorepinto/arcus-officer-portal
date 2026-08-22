@@ -1,13 +1,21 @@
+/**
+ * DynamoDB shape — one item per event:
+ *
+ * {
+ *   PK: "EVENT#evt-a1b2c3d4",   // identifies this event
+ *   SK: "posts",                 // "posts" | "projects" | "events" (upcoming)
+ *   id: "evt-a1b2c3d4",
+ *   name: string,
+ *   targetDate: "YYYY-MM-DD",
+ *   completed: boolean
+ * }
+ *
+ * Client store groups items by SK into:
+ * { trackers: { events: [], posts: [], projects: [] } }
+ */
 import { create } from "zustand"
 
-import {
-  eventsTrackerEvents,
-  milestonesTrackerEvents,
-  postsTrackerEvents,
-  projectsTrackerEvents,
-  type TrackerCategory,
-  type TrackerEvent,
-} from "@/lib/tracker-data"
+import type { TrackerCategory, TrackerEvent } from "@/lib/tracker-data"
 
 function sortEvents(events: TrackerEvent[]) {
   return [...events].sort((left, right) =>
@@ -15,16 +23,22 @@ function sortEvents(events: TrackerEvent[]) {
   )
 }
 
-const initialTrackers: Record<TrackerCategory, TrackerEvent[]> = {
-  events: eventsTrackerEvents,
-  posts: postsTrackerEvents,
-  projects: projectsTrackerEvents,
-  milestones: milestonesTrackerEvents,
+function sortTrackers(
+  trackers: Record<TrackerCategory, TrackerEvent[]>,
+): Record<TrackerCategory, TrackerEvent[]> {
+  return {
+    events: sortEvents(trackers.events),
+    posts: sortEvents(trackers.posts),
+    projects: sortEvents(trackers.projects),
+  }
 }
 
 type TrackerStore = {
   trackers: Record<TrackerCategory, TrackerEvent[]>
+  hydrated: boolean
+  setTrackers: (trackers: Record<TrackerCategory, TrackerEvent[]>) => void
   addEvent: (category: TrackerCategory, event: TrackerEvent) => void
+  removeEvent: (category: TrackerCategory, eventId: string) => void
   toggleEventCompletion: (
     category: TrackerCategory,
     eventId: string,
@@ -34,16 +48,30 @@ type TrackerStore = {
 
 export const useTrackerStore = create<TrackerStore>((set) => ({
   trackers: {
-    events: sortEvents(initialTrackers.events),
-    posts: sortEvents(initialTrackers.posts),
-    projects: sortEvents(initialTrackers.projects),
-    milestones: sortEvents(initialTrackers.milestones),
+    events: [],
+    posts: [],
+    projects: [],
   },
+  hydrated: false,
+  setTrackers: (trackers) =>
+    set({
+      trackers: sortTrackers(trackers),
+      hydrated: true,
+    }),
   addEvent: (category, event) =>
     set((state) => ({
       trackers: {
         ...state.trackers,
         [category]: sortEvents([event, ...state.trackers[category]]),
+      },
+    })),
+  removeEvent: (category, eventId) =>
+    set((state) => ({
+      trackers: {
+        ...state.trackers,
+        [category]: state.trackers[category].filter(
+          (event) => event.id !== eventId,
+        ),
       },
     })),
   toggleEventCompletion: (category, eventId, completed) =>

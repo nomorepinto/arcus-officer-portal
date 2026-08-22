@@ -1,11 +1,24 @@
+/**
+ * DynamoDB shape — one item per transaction:
+ *
+ * {
+ *   PK: "BUDGET",
+ *   SK: "txn-a1b2c3d4",          // transaction id
+ *   id: "txn-a1b2c3d4",
+ *   date: "YYYY-MM-DD",
+ *   description: string,
+ *   category: string,
+ *   amount: number,              // expenses negative; allocations positive
+ *   type: "allocation" | "expense" | "adjustment"
+ * }
+ *
+ * Client store groups all BUDGET items into `transactions[]`.
+ * Budget totals are derived (not stored) via useBudget():
+ * { total, spent, remaining }
+ */
 import { create } from "zustand"
 
-import {
-  budgetTransactions,
-  currentBudget,
-  type BudgetTransaction,
-  type CurrentBudget,
-} from "@/lib/budget-data"
+import { type BudgetTransaction } from "@/lib/budget-data"
 
 function sortTransactions(transactions: BudgetTransaction[]) {
   return [...transactions].sort((left, right) =>
@@ -13,36 +26,30 @@ function sortTransactions(transactions: BudgetTransaction[]) {
   )
 }
 
-function applyTransactionToBudget(
-  budget: CurrentBudget,
-  transaction: BudgetTransaction,
-): CurrentBudget {
-  const next: CurrentBudget = {
-    ...budget,
-    remaining: budget.remaining + transaction.amount,
-  }
-
-  if (transaction.type === "expense") {
-    next.spent = budget.spent + Math.abs(transaction.amount)
-  } else if (transaction.type === "allocation") {
-    next.total = budget.total + transaction.amount
-  }
-
-  return next
-}
-
 type BudgetStore = {
-  budget: CurrentBudget
   transactions: BudgetTransaction[]
+  hydrated: boolean
+  setTransactions: (transactions: BudgetTransaction[]) => void
   addTransaction: (transaction: BudgetTransaction) => void
+  removeTransaction: (transactionId: string) => void
 }
 
 export const useBudgetStore = create<BudgetStore>((set) => ({
-  budget: currentBudget,
-  transactions: sortTransactions(budgetTransactions),
+  transactions: [],
+  hydrated: false,
+  setTransactions: (transactions) =>
+    set({
+      transactions: sortTransactions(transactions),
+      hydrated: true,
+    }),
   addTransaction: (transaction) =>
     set((state) => ({
       transactions: sortTransactions([transaction, ...state.transactions]),
-      budget: applyTransactionToBudget(state.budget, transaction),
+    })),
+  removeTransaction: (transactionId) =>
+    set((state) => ({
+      transactions: state.transactions.filter(
+        (transaction) => transaction.id !== transactionId,
+      ),
     })),
 }))

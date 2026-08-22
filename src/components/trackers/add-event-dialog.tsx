@@ -26,7 +26,7 @@ import {
 } from "@/lib/tracker-data"
 
 type AddEventDialogProps = {
-  onAdd: (event: TrackerEvent) => void
+  onAdd: (event: TrackerEvent) => void | Promise<void>
 }
 
 type FormState = {
@@ -59,7 +59,7 @@ export function AddEventDialog({ onAdd }: AddEventDialogProps) {
     }
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowErrors(true)
 
@@ -67,15 +67,19 @@ export function AddEventDialog({ onAdd }: AddEventDialogProps) {
       return
     }
 
-    onAdd({
-      id: createTrackerEventId(),
-      name: form.name.trim(),
-      targetDate: form.targetDate,
-      completed: false,
-    })
+    try {
+      await onAdd({
+        id: createTrackerEventId(),
+        name: form.name.trim(),
+        targetDate: form.targetDate,
+        completed: false,
+      })
 
-    setOpen(false)
-    resetForm()
+      setOpen(false)
+      resetForm()
+    } catch {
+      // Error is surfaced by the trackers hook / parent UI.
+    }
   }
 
   return (

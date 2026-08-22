@@ -13,12 +13,12 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { useBudget } from "@/hooks/use-budget"
 import {
   formatBudgetDate,
   formatCurrency,
   getRecentTransactions,
 } from "@/lib/budget-data"
-import { useBudgetStore } from "@/stores/budget-store"
 import { cn } from "@/lib/utils"
 
 type BudgetSummaryLinkProps = {
@@ -38,8 +38,7 @@ const transactionTypeVariants = {
 } as const
 
 export function BudgetSummaryLink({ className }: BudgetSummaryLinkProps) {
-  const budget = useBudgetStore((state) => state.budget)
-  const transactions = useBudgetStore((state) => state.transactions)
+  const { budget, transactions, isLoading, error } = useBudget()
   const recentTransactions = getRecentTransactions(transactions)
 
   return (
@@ -64,7 +63,11 @@ export function BudgetSummaryLink({ className }: BudgetSummaryLinkProps) {
           <div className="flex flex-col gap-1">
             <p className="text-sm text-muted-foreground">Remaining balance</p>
             <p className="font-heading text-3xl font-semibold tracking-tight">
-              {formatCurrency(budget.remaining)}
+              {error
+                ? "—"
+                : isLoading
+                  ? "…"
+                  : formatCurrency(budget.remaining)}
             </p>
           </div>
 
@@ -72,32 +75,40 @@ export function BudgetSummaryLink({ className }: BudgetSummaryLinkProps) {
 
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             <p className="text-sm font-medium">Last 3 transactions</p>
-            <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-              {recentTransactions.map((transaction) => (
-                <li
-                  key={transaction.id}
-                  className="flex items-start justify-between gap-4"
-                >
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <p className="truncate font-medium">
-                      {transaction.description}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {formatBudgetDate(transaction.date)} ·{" "}
-                      {transaction.category}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <Badge variant={transactionTypeVariants[transaction.type]}>
-                      {transactionTypeLabels[transaction.type]}
-                    </Badge>
-                    <p className="text-sm tabular-nums">
-                      {formatCurrency(transaction.amount)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {error ? (
+              <p className="text-sm text-destructive">{error}</p>
+            ) : isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            ) : recentTransactions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No transactions yet.</p>
+            ) : (
+              <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+                {recentTransactions.map((transaction) => (
+                  <li
+                    key={transaction.id}
+                    className="flex items-start justify-between gap-4"
+                  >
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <p className="truncate font-medium">
+                        {transaction.description}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatBudgetDate(transaction.date)} ·{" "}
+                        {transaction.category}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <Badge variant={transactionTypeVariants[transaction.type]}>
+                        {transactionTypeLabels[transaction.type]}
+                      </Badge>
+                      <p className="text-sm tabular-nums">
+                        {formatCurrency(transaction.amount)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </CardContent>
       </Card>

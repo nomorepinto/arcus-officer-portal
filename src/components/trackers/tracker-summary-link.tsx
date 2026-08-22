@@ -11,12 +11,12 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { useTrackers } from "@/hooks/use-trackers"
 import {
   formatTrackerDate,
   getRecentTrackerEvents,
   type TrackerCategory,
 } from "@/lib/tracker-data"
-import { useTrackerStore } from "@/stores/tracker-store"
 import { cn } from "@/lib/utils"
 
 type TrackerSummaryLinkProps = {
@@ -32,7 +32,8 @@ export function TrackerSummaryLink({
   href = "/trackers",
   className,
 }: TrackerSummaryLinkProps) {
-  const events = useTrackerStore((state) => state.trackers[category])
+  const { trackers, isLoading, error } = useTrackers()
+  const events = trackers[category]
   const recentEvents = getRecentTrackerEvents(events, 3)
 
   return (
@@ -51,21 +52,29 @@ export function TrackerSummaryLink({
           </CardAction>
         </CardHeader>
         <CardContent>
-          <ul className="flex flex-col gap-3">
-            {recentEvents.map((event) => (
-              <li key={event.id} className="flex flex-col gap-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="truncate text-sm font-medium">{event.name}</p>
-                  <Badge variant={event.completed ? "outline" : "secondary"}>
-                    {event.completed ? "Completed" : "Open"}
-                  </Badge>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {formatTrackerDate(event.targetDate)}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {error ? (
+            <p className="text-sm text-destructive">{error}</p>
+          ) : isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : recentEvents.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No events yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {recentEvents.map((event) => (
+                <li key={event.id} className="flex flex-col gap-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="truncate text-sm font-medium">{event.name}</p>
+                    <Badge variant={event.completed ? "outline" : "secondary"}>
+                      {event.completed ? "Completed" : "Open"}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {formatTrackerDate(event.targetDate)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </Link>

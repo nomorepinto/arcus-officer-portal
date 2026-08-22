@@ -1,5 +1,7 @@
 "use client"
 
+import { TrashIcon } from "lucide-react"
+
 import { AddTransactionDialog } from "@/components/budget/add-transaction-dialog"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -9,6 +11,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Table,
@@ -18,8 +26,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useBudget } from "@/hooks/use-budget"
 import { formatBudgetDate, formatCurrency } from "@/lib/budget-data"
-import { useBudgetStore } from "@/stores/budget-store"
 import { cn } from "@/lib/utils"
 
 type BudgetTransactionsProps = {
@@ -39,8 +47,8 @@ const transactionTypeVariants = {
 } as const
 
 export function BudgetTransactions({ className }: BudgetTransactionsProps) {
-  const transactions = useBudgetStore((state) => state.transactions)
-  const addTransaction = useBudgetStore((state) => state.addTransaction)
+  const { transactions, isLoading, error, addTransaction, deleteTransaction } =
+    useBudget()
 
   return (
     <Card className={cn("flex min-h-0 flex-[1] flex-col", className)}>
@@ -48,36 +56,63 @@ export function BudgetTransactions({ className }: BudgetTransactionsProps) {
         <CardTitle>Transaction History</CardTitle>
       </CardHeader>
       <CardContent className="min-h-0 flex-1">
-        <ScrollArea className="h-full">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {transactions.map((transaction) => (
-                <TableRow key={transaction.id}>
-                  <TableCell>{formatBudgetDate(transaction.date)}</TableCell>
-                  <TableCell>{transaction.description}</TableCell>
-                  <TableCell>{transaction.category}</TableCell>
-                  <TableCell>
-                    <Badge variant={transactionTypeVariants[transaction.type]}>
-                      {transactionTypeLabels[transaction.type]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatCurrency(transaction.amount)}
-                  </TableCell>
+        {error ? (
+          <p className="text-sm text-destructive">{error}</p>
+        ) : isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading transactions…</p>
+        ) : transactions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No transactions yet.</p>
+        ) : (
+          <ScrollArea className="h-full">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </ScrollArea>
+              </TableHeader>
+              <TableBody>
+                {transactions.map((transaction) => (
+                  <ContextMenu key={transaction.id}>
+                    <ContextMenuTrigger
+                      render={<TableRow className="cursor-context-menu" />}
+                    >
+                      <TableCell>
+                        {formatBudgetDate(transaction.date)}
+                      </TableCell>
+                      <TableCell>{transaction.description}</TableCell>
+                      <TableCell>{transaction.category}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={transactionTypeVariants[transaction.type]}
+                        >
+                          {transactionTypeLabels[transaction.type]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(transaction.amount)}
+                      </TableCell>
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
+                      <ContextMenuItem
+                        variant="destructive"
+                        onClick={() => {
+                          void deleteTransaction(transaction.id)
+                        }}
+                      >
+                        <TrashIcon />
+                        Delete
+                      </ContextMenuItem>
+                    </ContextMenuContent>
+                  </ContextMenu>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        )}
       </CardContent>
       <CardFooter>
         <AddTransactionDialog onAdd={addTransaction} />

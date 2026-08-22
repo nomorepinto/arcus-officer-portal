@@ -37,7 +37,7 @@ import {
 } from "@/lib/budget-data"
 
 type AddTransactionDialogProps = {
-  onAdd: (transaction: BudgetTransaction) => void
+  onAdd: (transaction: BudgetTransaction) => void | Promise<void>
 }
 
 type FormState = {
@@ -84,7 +84,7 @@ export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
     }
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowErrors(true)
 
@@ -92,17 +92,21 @@ export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
       return
     }
 
-    onAdd({
-      id: createTransactionId(),
-      date: form.date,
-      description: form.description.trim(),
-      category: form.category.trim(),
-      type: form.type,
-      amount: normalizeTransactionAmount(parsedAmount, form.type),
-    })
+    try {
+      await onAdd({
+        id: createTransactionId(),
+        date: form.date,
+        description: form.description.trim(),
+        category: form.category.trim(),
+        type: form.type,
+        amount: normalizeTransactionAmount(parsedAmount, form.type),
+      })
 
-    setOpen(false)
-    resetForm()
+      setOpen(false)
+      resetForm()
+    } catch {
+      // Error is surfaced by the budget hook / parent UI.
+    }
   }
 
   return (
