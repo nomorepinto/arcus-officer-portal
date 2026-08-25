@@ -19,28 +19,33 @@ const githubHeaders = {
   "User-Agent": "arcus-officer-portal",
 } as const
 
+const GITHUB_RESERVED_OWNERS =
+  "about|apps|blog|codespaces|collections|contact|copilot|customer-stories|enterprise|events|explore|features|gist|integrations|issues|login|logout|marketplace|new|notifications|organizations|orgs|pricing|pulls|search|security|settings|signup|solutions|sponsors|topics|trending|users"
+
+const GITHUB_PROJECT_URL_PATTERN = new RegExp(
+  `^(?:https?:\\/\\/)?(?:www\\.)?github\\.com\\/(?!${GITHUB_RESERVED_OWNERS}\\b)([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})\\/([A-Za-z0-9._-]+?)(?:\\.git)?\\/?(?:[?#][^\\s]*)?$`,
+  "i",
+)
+
 export function parseGitHubRepoUrl(url: string): GitHubRepoRef | null {
-  try {
-    const normalized = url.startsWith("http") ? url : `https://${url}`
-    const parsed = new URL(normalized)
+  const match = url.trim().match(GITHUB_PROJECT_URL_PATTERN)
 
-    if (parsed.hostname !== "github.com") {
-      return null
-    }
-
-    const [owner, repo] = parsed.pathname.split("/").filter(Boolean)
-
-    if (!owner || !repo) {
-      return null
-    }
-
-    return {
-      owner,
-      repo: repo.replace(/\.git$/, ""),
-    }
-  } catch {
+  if (!match) {
     return null
   }
+
+  const owner = match[1]
+  const repo = match[2].replace(/\.git$/i, "")
+
+  if (!owner || !repo || repo === "." || repo === "..") {
+    return null
+  }
+
+  return { owner, repo }
+}
+
+export function isGitHubProjectLink(url: string) {
+  return parseGitHubRepoUrl(url) !== null
 }
 
 export function getGitHubThumbnailUrl(owner: string, repo: string) {
