@@ -1,3 +1,5 @@
+import { formatDisplayDate } from "@/lib/dates"
+
 export type BudgetTransactionType = "allocation" | "expense" | "adjustment"
 
 export type BudgetTransaction = {
@@ -61,19 +63,15 @@ export function calculateBudgetFromTransactions(
 }
 
 export function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-PH", {
     style: "currency",
-    currency: "USD",
+    currency: "PHP",
     maximumFractionDigits: 0,
   }).format(amount)
 }
 
 export function formatBudgetDate(date: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(`${date}T00:00:00`))
+  return formatDisplayDate(date)
 }
 
 export function getRecentTransactions(

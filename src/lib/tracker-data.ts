@@ -1,3 +1,5 @@
+import { formatDisplayDate } from "@/lib/dates"
+
 export type TrackerCategory = "events" | "posts" | "projects"
 
 export type TrackerEvent = {
@@ -27,11 +29,7 @@ export const homeTrackerSummaries = [
 ] as const
 
 export function formatTrackerDate(date: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(`${date}T00:00:00`))
+  return formatDisplayDate(date)
 }
 
 export function createTrackerEventId() {
