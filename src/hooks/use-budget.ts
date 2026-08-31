@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 
+import { apiFetch } from "@/lib/auth/api-fetch"
 import {
   calculateBudgetFromTransactions,
   type BudgetTransaction,
@@ -43,7 +44,7 @@ export function useBudget(): UseBudgetResult {
       setError(null)
 
       try {
-        const response = await fetch("/api/budget/transactions")
+        const response = await apiFetch("/api/budget/transactions")
         const data = await response.json()
 
         if (!response.ok) {
@@ -78,7 +79,7 @@ export function useBudget(): UseBudgetResult {
   async function addTransaction(transaction: BudgetTransaction) {
     setError(null)
 
-    const response = await fetch("/api/budget/transactions", {
+    const response = await apiFetch("/api/budget/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(transaction),
@@ -103,7 +104,7 @@ export function useBudget(): UseBudgetResult {
     removeTransactionLocal(transactionId)
 
     try {
-      const response = await fetch("/api/budget/transactions", {
+      const response = await apiFetch("/api/budget/transactions", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ transactionId }),

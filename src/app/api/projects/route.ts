@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { requireApiSession } from "@/lib/auth/session"
 import { parseGitHubRepoUrl } from "@/lib/github"
 import type { Project } from "@/lib/project-data"
 import { deleteProject, listProjects, putProject } from "@/lib/dynamodb-projects"
@@ -16,24 +17,34 @@ function isProject(value: unknown): value is Project {
 }
 
 export async function GET() {
+  const auth = await requireApiSession()
+  if (!auth.ok) return auth.response
+
   try {
     const projects = await listProjects()
-    return NextResponse.json({ projects })
+    return auth.applyCookies(NextResponse.json({ projects }))
   } catch (error) {
     console.error("Failed to list projects", error)
-    return NextResponse.json(
-      { error: "Failed to load projects" },
-      { status: 500 },
+    return auth.applyCookies(
+      NextResponse.json(
+        { error: "Failed to load projects" },
+        { status: 500 },
+      ),
     )
   }
 }
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession()
+  if (!auth.ok) return auth.response
+
   try {
     const body = await request.json()
 
     if (!isProject(body) || !body.id.trim() || !parseGitHubRepoUrl(body.link)) {
-      return NextResponse.json({ error: "Invalid project" }, { status: 400 })
+      return auth.applyCookies(
+        NextResponse.json({ error: "Invalid project" }, { status: 400 }),
+      )
     }
 
     const project = await putProject({
@@ -41,35 +52,44 @@ export async function POST(request: Request) {
       link: body.link.trim(),
       finished: body.finished,
     })
-    return NextResponse.json({ project }, { status: 201 })
+    return auth.applyCookies(NextResponse.json({ project }, { status: 201 }))
   } catch (error) {
     console.error("Failed to create project", error)
-    return NextResponse.json(
-      { error: "Failed to create project" },
-      { status: 500 },
+    return auth.applyCookies(
+      NextResponse.json(
+        { error: "Failed to create project" },
+        { status: 500 },
+      ),
     )
   }
 }
 
 export async function DELETE(request: Request) {
+  const auth = await requireApiSession()
+  if (!auth.ok) return auth.response
+
   try {
     const body = await request.json()
     const projectId = body?.projectId
 
     if (typeof projectId !== "string" || !projectId) {
-      return NextResponse.json(
-        { error: "Invalid project id" },
-        { status: 400 },
+      return auth.applyCookies(
+        NextResponse.json(
+          { error: "Invalid project id" },
+          { status: 400 },
+        ),
       )
     }
 
     await deleteProject(projectId)
-    return NextResponse.json({ projectId })
+    return auth.applyCookies(NextResponse.json({ projectId }))
   } catch (error) {
     console.error("Failed to delete project", error)
-    return NextResponse.json(
-      { error: "Failed to delete project" },
-      { status: 500 },
+    return auth.applyCookies(
+      NextResponse.json(
+        { error: "Failed to delete project" },
+        { status: 500 },
+      ),
     )
   }
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 
+import { apiFetch } from "@/lib/auth/api-fetch"
 import type { TrackerCategory, TrackerEvent } from "@/lib/tracker-data"
 import { useTrackerStore } from "@/stores/tracker-store"
 
@@ -44,7 +45,7 @@ export function useTrackers(): UseTrackersResult {
       setError(null)
 
       try {
-        const response = await fetch("/api/trackers/events")
+        const response = await apiFetch("/api/trackers/events")
         const data = await response.json()
 
         if (!response.ok) {
@@ -85,7 +86,7 @@ export function useTrackers(): UseTrackersResult {
   async function addEvent(category: TrackerCategory, event: TrackerEvent) {
     setError(null)
 
-    const response = await fetch("/api/trackers/events", {
+    const response = await apiFetch("/api/trackers/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ category, event }),
@@ -108,7 +109,7 @@ export function useTrackers(): UseTrackersResult {
     removeEventLocal(category, eventId)
 
     try {
-      const response = await fetch("/api/trackers/events", {
+      const response = await apiFetch("/api/trackers/events", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category, eventId }),
@@ -143,7 +144,7 @@ export function useTrackers(): UseTrackersResult {
     toggleEventCompletionLocal(category, eventId, completed)
 
     try {
-      const response = await fetch("/api/trackers/events", {
+      const response = await apiFetch("/api/trackers/events", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category, eventId, completed }),

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 
+import { apiFetch } from "@/lib/auth/api-fetch"
 import type { Project } from "@/lib/project-data"
 import { useProjectStore } from "@/stores/project-store"
 
@@ -36,7 +37,7 @@ export function useProjects(): UseProjectsResult {
       setError(null)
 
       try {
-        const response = await fetch("/api/projects")
+        const response = await apiFetch("/api/projects")
         const data = await response.json()
 
         if (!response.ok) {
@@ -71,7 +72,7 @@ export function useProjects(): UseProjectsResult {
   async function addProject(project: Project) {
     setError(null)
 
-    const response = await fetch("/api/projects", {
+    const response = await apiFetch("/api/projects", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(project),
@@ -94,7 +95,7 @@ export function useProjects(): UseProjectsResult {
     removeProjectLocal(projectId)
 
     try {
-      const response = await fetch("/api/projects", {
+      const response = await apiFetch("/api/projects", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId }),

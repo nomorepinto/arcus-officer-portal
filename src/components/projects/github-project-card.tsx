@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { apiFetch } from "@/lib/auth/api-fetch"
 import type { GitHubProjectData } from "@/lib/github"
 import { cn } from "@/lib/utils"
 
@@ -58,7 +59,7 @@ export function GitHubProjectCard({
       setFailed(false)
 
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `/api/github?url=${encodeURIComponent(githubUrl)}`,
         )
         const data = await response.json()
