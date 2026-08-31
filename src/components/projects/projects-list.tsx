@@ -1,9 +1,16 @@
 "use client"
 
-import { FolderGit2Icon, TrashIcon } from "lucide-react"
+import { ChevronDownIcon, FolderGit2Icon, TrashIcon } from "lucide-react"
 
 import { GitHubProjectCard } from "@/components/projects/github-project-card"
 import { SubmitProjectDialog } from "@/components/projects/submit-project-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -17,11 +24,82 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { Separator } from "@/components/ui/separator"
 import { useProjects } from "@/hooks/use-projects"
+import type { Project } from "@/lib/project-data"
+
+type ProjectSectionProps = {
+  title: string
+  emptyMessage: string
+  projects: Project[]
+  onDelete: (projectId: string) => void
+}
+
+function ProjectSection({
+  title,
+  emptyMessage,
+  projects,
+  onDelete,
+}: ProjectSectionProps) {
+  return (
+    <Collapsible defaultOpen className="flex flex-col gap-4">
+      <CollapsibleTrigger
+        render={
+          <Button
+            variant="ghost"
+            className="h-auto w-full justify-between px-2 py-1.5"
+          />
+        }
+      >
+        <span className="flex items-center gap-2 font-heading text-lg font-semibold tracking-tight">
+          {title}
+          <Badge variant="secondary">{projects.length}</Badge>
+        </span>
+        <ChevronDownIcon
+          data-icon="inline-end"
+          className="transition-transform group-data-panel-open/button:rotate-180"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent keepMounted>
+        {projects.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+        ) : (
+          <div className="grid min-h-0 grid-cols-1 gap-6 md:grid-cols-2">
+            {projects.map((project) => (
+              <ContextMenu key={project.id}>
+                <ContextMenuTrigger
+                  render={<div className="min-w-0 cursor-context-menu" />}
+                >
+                  <GitHubProjectCard
+                    githubUrl={project.link}
+                    finished={project.finished}
+                  />
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                  <ContextMenuItem
+                    variant="destructive"
+                    onClick={() => {
+                      void onDelete(project.id)
+                    }}
+                  >
+                    <TrashIcon />
+                    Delete
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
+            ))}
+          </div>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
 
 export function ProjectsList() {
   const { projects, isLoading, error, addProject, deleteProject } =
     useProjects()
+  const unfinishedProjects = projects.filter((project) => !project.finished)
+  const finishedProjects = projects.filter((project) => project.finished)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6">
@@ -42,30 +120,20 @@ export function ProjectsList() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 md:grid-cols-2">
-          {projects.map((project) => (
-            <ContextMenu key={project.id}>
-              <ContextMenuTrigger
-                render={<div className="min-w-0 cursor-context-menu" />}
-              >
-                <GitHubProjectCard
-                  githubUrl={project.link}
-                  finished={project.finished}
-                />
-              </ContextMenuTrigger>
-              <ContextMenuContent>
-                <ContextMenuItem
-                  variant="destructive"
-                  onClick={() => {
-                    void deleteProject(project.id)
-                  }}
-                >
-                  <TrashIcon />
-                  Delete
-                </ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>
-          ))}
+        <div className="flex min-h-0 flex-1 flex-col gap-8">
+          <ProjectSection
+            title="Unfinished projects"
+            emptyMessage="No unfinished projects."
+            projects={unfinishedProjects}
+            onDelete={deleteProject}
+          />
+          <Separator />
+          <ProjectSection
+            title="Finished projects"
+            emptyMessage="No finished projects."
+            projects={finishedProjects}
+            onDelete={deleteProject}
+          />
         </div>
       )}
       <SubmitProjectDialog onAdd={addProject} />

@@ -1,4 +1,5 @@
 import { BudgetSummaryLink } from "@/components/budget/budget-summary-link"
+import { ServiceSummaryLink } from "@/components/services/service-summary-link"
 import { TrackerSummaryLink } from "@/components/trackers/tracker-summary-link"
 import { homeTrackerSummaries } from "@/lib/tracker-data"
 
@@ -17,6 +18,7 @@ export default function HomePage() {
               className="min-w-0"
             />
           ))}
+          <ServiceSummaryLink className="min-w-0" />
         </div>
       </div>
     </div>

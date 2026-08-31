@@ -26,6 +26,7 @@ const navItems = [
   { title: "Budget", href: "/budget" },
   { title: "Trackers", href: "/trackers" },
   { title: "Projects", href: "/projects" },
+  { title: "Services", href: "/services" },
 ] as const
 
 function isActivePath(pathname: string, href: string) {
