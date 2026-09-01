@@ -16,6 +16,7 @@ type UseBudgetResult = {
   isLoading: boolean
   error: string | null
   addTransaction: (transaction: BudgetTransaction) => Promise<void>
+  updateTransaction: (transaction: BudgetTransaction) => Promise<void>
   deleteTransaction: (transactionId: string) => Promise<void>
 }
 
@@ -24,6 +25,9 @@ export function useBudget(): UseBudgetResult {
   const hydrated = useBudgetStore((state) => state.hydrated)
   const setTransactions = useBudgetStore((state) => state.setTransactions)
   const addTransactionLocal = useBudgetStore((state) => state.addTransaction)
+  const updateTransactionLocal = useBudgetStore(
+    (state) => state.updateTransaction,
+  )
   const removeTransactionLocal = useBudgetStore(
     (state) => state.removeTransaction,
   )
@@ -95,6 +99,25 @@ export function useBudget(): UseBudgetResult {
     addTransactionLocal(data.transaction ?? transaction)
   }
 
+  async function updateTransaction(transaction: BudgetTransaction) {
+    setError(null)
+
+    const response = await apiFetch("/api/budget/transactions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(transaction),
+    })
+    const data = await response.json()
+
+    if (!response.ok) {
+      const message = data.error ?? "Failed to update budget transaction"
+      setError(message)
+      throw new Error(message)
+    }
+
+    updateTransactionLocal(data.transaction ?? transaction)
+  }
+
   async function deleteTransaction(transactionId: string) {
     setError(null)
 
@@ -134,6 +157,7 @@ export function useBudget(): UseBudgetResult {
     isLoading,
     error,
     addTransaction,
+    updateTransaction,
     deleteTransaction,
   }
 }

@@ -1,6 +1,7 @@
 "use client"
 
-import { TrashIcon } from "lucide-react"
+import { useState } from "react"
+import { PencilIcon, TrashIcon } from "lucide-react"
 
 import { AddEventDialog } from "@/components/trackers/add-event-dialog"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -15,6 +16,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -27,7 +29,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useTrackers } from "@/hooks/use-trackers"
-import { formatTrackerDate, type TrackerCategory } from "@/lib/tracker-data"
+import {
+  formatTrackerDate,
+  sortTrackerEvents,
+  type TrackerCategory,
+  type TrackerEvent,
+} from "@/lib/tracker-data"
 import { cn } from "@/lib/utils"
 
 type TrackerEventsListProps = {
@@ -46,13 +53,19 @@ export function TrackerEventsList({
     isLoading,
     error,
     addEvent,
+    updateEvent,
     deleteEvent,
     toggleEventCompletion,
   } = useTrackers()
-  const events = trackers[category]
+  const [editingEvent, setEditingEvent] = useState<TrackerEvent | null>(null)
+  const events = sortTrackerEvents(trackers[category])
 
   async function handleAddEvent(event: Parameters<typeof addEvent>[1]) {
     await addEvent(category, event)
+  }
+
+  async function handleUpdateEvent(event: Parameters<typeof updateEvent>[1]) {
+    await updateEvent(category, event)
   }
 
   return (
@@ -108,6 +121,15 @@ export function TrackerEventsList({
                     </ContextMenuTrigger>
                     <ContextMenuContent>
                       <ContextMenuItem
+                        onClick={() => {
+                          setEditingEvent(event)
+                        }}
+                      >
+                        <PencilIcon />
+                        Edit
+                      </ContextMenuItem>
+                      <ContextMenuSeparator />
+                      <ContextMenuItem
                         variant="destructive"
                         onClick={() => {
                           void deleteEvent(category, event.id)
@@ -125,7 +147,12 @@ export function TrackerEventsList({
         )}
       </CardContent>
       <CardFooter>
-        <AddEventDialog onAdd={handleAddEvent} />
+        <AddEventDialog
+          onAdd={handleAddEvent}
+          onUpdate={handleUpdateEvent}
+          editingEvent={editingEvent}
+          onEditingChange={setEditingEvent}
+        />
       </CardFooter>
     </Card>
   )

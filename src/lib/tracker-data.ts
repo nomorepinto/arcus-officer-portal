@@ -36,14 +36,17 @@ export function createTrackerEventId() {
   return `evt-${crypto.randomUUID().slice(0, 8)}`
 }
 
+export function sortTrackerEvents(events: TrackerEvent[]) {
+  return [...events].sort((left, right) =>
+    left.targetDate.localeCompare(right.targetDate),
+  )
+}
+
 export function getTrackerSummary(events: TrackerEvent[]): TrackerSummary {
   const completed = events.filter((event) => event.completed).length
   const pending = events.length - completed
   const nextEvent =
-    [...events]
-      .filter((event) => !event.completed)
-      .sort((left, right) => left.targetDate.localeCompare(right.targetDate))[0] ??
-    null
+    sortTrackerEvents(events).find((event) => !event.completed) ?? null
 
   return {
     total: events.length,
@@ -54,7 +57,5 @@ export function getTrackerSummary(events: TrackerEvent[]): TrackerSummary {
 }
 
 export function getRecentTrackerEvents(events: TrackerEvent[], limit = 3) {
-  return [...events]
-    .sort((left, right) => right.targetDate.localeCompare(left.targetDate))
-    .slice(0, limit)
+  return sortTrackerEvents(events).slice(0, limit)
 }

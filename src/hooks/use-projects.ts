@@ -11,6 +11,7 @@ type UseProjectsResult = {
   isLoading: boolean
   error: string | null
   addProject: (project: Project) => Promise<void>
+  updateProject: (project: Project) => Promise<void>
   deleteProject: (projectId: string) => Promise<void>
 }
 
@@ -19,6 +20,7 @@ export function useProjects(): UseProjectsResult {
   const hydrated = useProjectStore((state) => state.hydrated)
   const setProjects = useProjectStore((state) => state.setProjects)
   const addProjectLocal = useProjectStore((state) => state.addProject)
+  const updateProjectLocal = useProjectStore((state) => state.updateProject)
   const removeProjectLocal = useProjectStore((state) => state.removeProject)
 
   const [isLoading, setIsLoading] = useState(!hydrated)
@@ -88,6 +90,25 @@ export function useProjects(): UseProjectsResult {
     addProjectLocal(data.project ?? project)
   }
 
+  async function updateProject(project: Project) {
+    setError(null)
+
+    const response = await apiFetch("/api/projects", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(project),
+    })
+    const data = await response.json()
+
+    if (!response.ok) {
+      const message = data.error ?? "Failed to update project"
+      setError(message)
+      throw new Error(message)
+    }
+
+    updateProjectLocal(data.project ?? project)
+  }
+
   async function deleteProject(projectId: string) {
     setError(null)
 
@@ -124,6 +145,7 @@ export function useProjects(): UseProjectsResult {
     isLoading,
     error,
     addProject,
+    updateProject,
     deleteProject,
   }
 }

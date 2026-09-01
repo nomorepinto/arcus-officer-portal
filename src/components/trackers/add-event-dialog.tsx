@@ -27,6 +27,9 @@ import {
 
 type AddEventDialogProps = {
   onAdd: (event: TrackerEvent) => void | Promise<void>
+  onUpdate?: (event: TrackerEvent) => void | Promise<void>
+  editingEvent?: TrackerEvent | null
+  onEditingChange?: (event: TrackerEvent | null) => void
 }
 
 type FormState = {
@@ -39,10 +42,35 @@ const emptyFormState: FormState = {
   targetDate: "",
 }
 
-export function AddEventDialog({ onAdd }: AddEventDialogProps) {
-  const [open, setOpen] = useState(false)
+function formFromEvent(event: TrackerEvent): FormState {
+  return {
+    name: event.name,
+    targetDate: event.targetDate,
+  }
+}
+
+export function AddEventDialog({
+  onAdd,
+  onUpdate,
+  editingEvent = null,
+  onEditingChange,
+}: AddEventDialogProps) {
+  const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<FormState>(emptyFormState)
   const [showErrors, setShowErrors] = useState(false)
+  const [filledForId, setFilledForId] = useState<string | null>(null)
+
+  const isEditing = editingEvent != null
+  const open = createOpen || isEditing
+  const editingId = editingEvent?.id ?? null
+
+  if (editingId !== filledForId) {
+    setFilledForId(editingId)
+    if (editingEvent) {
+      setForm(formFromEvent(editingEvent))
+      setShowErrors(false)
+    }
+  }
 
   const isInvalid = !form.name.trim() || !form.targetDate
 
@@ -52,11 +80,16 @@ export function AddEventDialog({ onAdd }: AddEventDialogProps) {
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen)
-
-    if (!nextOpen) {
-      resetForm()
+    if (nextOpen) {
+      if (!isEditing) {
+        setCreateOpen(true)
+      }
+      return
     }
+
+    setCreateOpen(false)
+    resetForm()
+    onEditingChange?.(null)
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -67,16 +100,28 @@ export function AddEventDialog({ onAdd }: AddEventDialogProps) {
       return
     }
 
-    try {
-      await onAdd({
-        id: createTrackerEventId(),
-        name: form.name.trim(),
-        targetDate: form.targetDate,
-        completed: false,
-      })
+    const details = {
+      name: form.name.trim(),
+      targetDate: form.targetDate,
+    }
 
-      setOpen(false)
-      resetForm()
+    try {
+      if (editingEvent) {
+        if (!onUpdate) return
+        await onUpdate({
+          ...details,
+          id: editingEvent.id,
+          completed: editingEvent.completed,
+        })
+      } else {
+        await onAdd({
+          ...details,
+          id: createTrackerEventId(),
+          completed: false,
+        })
+      }
+
+      handleOpenChange(false)
     } catch {
       // Error is surfaced by the trackers hook / parent UI.
     }
@@ -90,9 +135,11 @@ export function AddEventDialog({ onAdd }: AddEventDialogProps) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Event</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit Event" : "Add Event"}</DialogTitle>
           <DialogDescription>
-            Create a new tracked event with a target date.
+            {isEditing
+              ? "Update this tracked event and its target date."
+              : "Create a new tracked event with a target date."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -144,7 +191,9 @@ export function AddEventDialog({ onAdd }: AddEventDialogProps) {
             >
               Cancel
             </Button>
-            <Button type="submit">Add Event</Button>
+            <Button type="submit">
+              {isEditing ? "Save Changes" : "Add Event"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

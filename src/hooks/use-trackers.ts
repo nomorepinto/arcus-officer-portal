@@ -11,6 +11,7 @@ type UseTrackersResult = {
   isLoading: boolean
   error: string | null
   addEvent: (category: TrackerCategory, event: TrackerEvent) => Promise<void>
+  updateEvent: (category: TrackerCategory, event: TrackerEvent) => Promise<void>
   deleteEvent: (category: TrackerCategory, eventId: string) => Promise<void>
   toggleEventCompletion: (
     category: TrackerCategory,
@@ -24,6 +25,7 @@ export function useTrackers(): UseTrackersResult {
   const hydrated = useTrackerStore((state) => state.hydrated)
   const setTrackers = useTrackerStore((state) => state.setTrackers)
   const addEventLocal = useTrackerStore((state) => state.addEvent)
+  const updateEventLocal = useTrackerStore((state) => state.updateEvent)
   const removeEventLocal = useTrackerStore((state) => state.removeEvent)
   const toggleEventCompletionLocal = useTrackerStore(
     (state) => state.toggleEventCompletion,
@@ -102,6 +104,25 @@ export function useTrackers(): UseTrackersResult {
     addEventLocal(category, data.event ?? event)
   }
 
+  async function updateEvent(category: TrackerCategory, event: TrackerEvent) {
+    setError(null)
+
+    const response = await apiFetch("/api/trackers/events", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category, event }),
+    })
+    const data = await response.json()
+
+    if (!response.ok) {
+      const message = data.error ?? "Failed to update tracker event"
+      setError(message)
+      throw new Error(message)
+    }
+
+    updateEventLocal(category, data.event ?? event)
+  }
+
   async function deleteEvent(category: TrackerCategory, eventId: string) {
     setError(null)
 
@@ -173,6 +194,7 @@ export function useTrackers(): UseTrackersResult {
     isLoading,
     error,
     addEvent,
+    updateEvent,
     deleteEvent,
     toggleEventCompletion,
   }

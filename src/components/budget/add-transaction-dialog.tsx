@@ -38,6 +38,9 @@ import {
 
 type AddTransactionDialogProps = {
   onAdd: (transaction: BudgetTransaction) => void | Promise<void>
+  onUpdate?: (transaction: BudgetTransaction) => void | Promise<void>
+  editingTransaction?: BudgetTransaction | null
+  onEditingChange?: (transaction: BudgetTransaction | null) => void
 }
 
 type FormState = {
@@ -56,10 +59,38 @@ const emptyFormState: FormState = {
   amount: "",
 }
 
-export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
-  const [open, setOpen] = useState(false)
+function formFromTransaction(transaction: BudgetTransaction): FormState {
+  return {
+    date: transaction.date,
+    description: transaction.description,
+    category: transaction.category,
+    type: transaction.type,
+    amount: String(Math.abs(transaction.amount)),
+  }
+}
+
+export function AddTransactionDialog({
+  onAdd,
+  onUpdate,
+  editingTransaction = null,
+  onEditingChange,
+}: AddTransactionDialogProps) {
+  const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<FormState>(emptyFormState)
   const [showErrors, setShowErrors] = useState(false)
+  const [filledForId, setFilledForId] = useState<string | null>(null)
+
+  const isEditing = editingTransaction != null
+  const open = createOpen || isEditing
+  const editingId = editingTransaction?.id ?? null
+
+  if (editingId !== filledForId) {
+    setFilledForId(editingId)
+    if (editingTransaction) {
+      setForm(formFromTransaction(editingTransaction))
+      setShowErrors(false)
+    }
+  }
 
   const parsedAmount = Number(form.amount)
   const isAmountInvalid =
@@ -77,11 +108,16 @@ export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen)
-
-    if (!nextOpen) {
-      resetForm()
+    if (nextOpen) {
+      if (!isEditing) {
+        setCreateOpen(true)
+      }
+      return
     }
+
+    setCreateOpen(false)
+    resetForm()
+    onEditingChange?.(null)
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -92,18 +128,29 @@ export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
       return
     }
 
-    try {
-      await onAdd({
-        id: createTransactionId(),
-        date: form.date,
-        description: form.description.trim(),
-        category: form.category.trim(),
-        type: form.type,
-        amount: normalizeTransactionAmount(parsedAmount, form.type),
-      })
+    const details = {
+      date: form.date,
+      description: form.description.trim(),
+      category: form.category.trim(),
+      type: form.type,
+      amount: normalizeTransactionAmount(parsedAmount, form.type),
+    }
 
-      setOpen(false)
-      resetForm()
+    try {
+      if (editingTransaction) {
+        if (!onUpdate) return
+        await onUpdate({
+          ...details,
+          id: editingTransaction.id,
+        })
+      } else {
+        await onAdd({
+          ...details,
+          id: createTransactionId(),
+        })
+      }
+
+      handleOpenChange(false)
     } catch {
       // Error is surfaced by the budget hook / parent UI.
     }
@@ -117,9 +164,13 @@ export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Transaction</DialogTitle>
+          <DialogTitle>
+            {isEditing ? "Edit Transaction" : "Add Transaction"}
+          </DialogTitle>
           <DialogDescription>
-            Record a new budget transaction for the current period.
+            {isEditing
+              ? "Update this budget transaction for the current period."
+              : "Record a new budget transaction for the current period."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -247,7 +298,9 @@ export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
             >
               Cancel
             </Button>
-            <Button type="submit">Add Transaction</Button>
+            <Button type="submit">
+              {isEditing ? "Save Changes" : "Add Transaction"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,6 +1,7 @@
 "use client"
 
-import { TrashIcon } from "lucide-react"
+import { useState } from "react"
+import { PencilIcon, TrashIcon } from "lucide-react"
 
 import { AddTransactionDialog } from "@/components/budget/add-transaction-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -15,6 +16,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -27,7 +29,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useBudget } from "@/hooks/use-budget"
-import { formatBudgetDate, formatCurrency } from "@/lib/budget-data"
+import {
+  formatBudgetDate,
+  formatCurrency,
+  type BudgetTransaction,
+} from "@/lib/budget-data"
 import { cn } from "@/lib/utils"
 
 type BudgetTransactionsProps = {
@@ -47,8 +53,16 @@ const transactionTypeVariants = {
 } as const
 
 export function BudgetTransactions({ className }: BudgetTransactionsProps) {
-  const { transactions, isLoading, error, addTransaction, deleteTransaction } =
-    useBudget()
+  const {
+    transactions,
+    isLoading,
+    error,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+  } = useBudget()
+  const [editingTransaction, setEditingTransaction] =
+    useState<BudgetTransaction | null>(null)
 
   return (
     <Card className={cn("flex min-h-0 flex-[1] flex-col", className)}>
@@ -98,6 +112,15 @@ export function BudgetTransactions({ className }: BudgetTransactionsProps) {
                     </ContextMenuTrigger>
                     <ContextMenuContent>
                       <ContextMenuItem
+                        onClick={() => {
+                          setEditingTransaction(transaction)
+                        }}
+                      >
+                        <PencilIcon />
+                        Edit
+                      </ContextMenuItem>
+                      <ContextMenuSeparator />
+                      <ContextMenuItem
                         variant="destructive"
                         onClick={() => {
                           void deleteTransaction(transaction.id)
@@ -115,7 +138,12 @@ export function BudgetTransactions({ className }: BudgetTransactionsProps) {
         )}
       </CardContent>
       <CardFooter>
-        <AddTransactionDialog onAdd={addTransaction} />
+        <AddTransactionDialog
+          onAdd={addTransaction}
+          onUpdate={updateTransaction}
+          editingTransaction={editingTransaction}
+          onEditingChange={setEditingTransaction}
+        />
       </CardFooter>
     </Card>
   )

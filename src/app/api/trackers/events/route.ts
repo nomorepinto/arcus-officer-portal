@@ -81,6 +81,37 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PUT(request: Request) {
+  const auth = await requireApiSession()
+  if (!auth.ok) return auth.response
+
+  try {
+    const body = await request.json()
+    const category = body?.category
+    const event = body?.event
+
+    if (!isTrackerCategory(category) || !isTrackerEvent(event)) {
+      return auth.applyCookies(
+        NextResponse.json(
+          { error: "Invalid tracker event" },
+          { status: 400 },
+        ),
+      )
+    }
+
+    const saved = await putTrackerEvent(category, event)
+    return auth.applyCookies(NextResponse.json({ category, event: saved }))
+  } catch (error) {
+    console.error("Failed to update tracker event", error)
+    return auth.applyCookies(
+      NextResponse.json(
+        { error: "Failed to update tracker event" },
+        { status: 500 },
+      ),
+    )
+  }
+}
+
 export async function PATCH(request: Request) {
   const auth = await requireApiSession()
   if (!auth.ok) return auth.response

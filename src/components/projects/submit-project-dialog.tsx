@@ -31,6 +31,9 @@ import { createProjectId, type Project } from "@/lib/project-data"
 
 type SubmitProjectDialogProps = {
   onAdd: (project: Project) => void | Promise<void>
+  onUpdate?: (project: Project) => void | Promise<void>
+  editingProject?: Project | null
+  onEditingChange?: (project: Project | null) => void
 }
 
 type FormState = {
@@ -43,10 +46,35 @@ const emptyFormState: FormState = {
   finished: false,
 }
 
-export function SubmitProjectDialog({ onAdd }: SubmitProjectDialogProps) {
-  const [open, setOpen] = useState(false)
+function formFromProject(project: Project): FormState {
+  return {
+    githubUrl: project.link,
+    finished: project.finished,
+  }
+}
+
+export function SubmitProjectDialog({
+  onAdd,
+  onUpdate,
+  editingProject = null,
+  onEditingChange,
+}: SubmitProjectDialogProps) {
+  const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<FormState>(emptyFormState)
   const [showErrors, setShowErrors] = useState(false)
+  const [filledForId, setFilledForId] = useState<string | null>(null)
+
+  const isEditing = editingProject != null
+  const open = createOpen || isEditing
+  const editingId = editingProject?.id ?? null
+
+  if (editingId !== filledForId) {
+    setFilledForId(editingId)
+    if (editingProject) {
+      setForm(formFromProject(editingProject))
+      setShowErrors(false)
+    }
+  }
 
   const githubUrl = form.githubUrl.trim()
   const parsedRepo = parseGitHubRepoUrl(githubUrl)
@@ -58,11 +86,16 @@ export function SubmitProjectDialog({ onAdd }: SubmitProjectDialogProps) {
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen)
-
-    if (!nextOpen) {
-      resetForm()
+    if (nextOpen) {
+      if (!isEditing) {
+        setCreateOpen(true)
+      }
+      return
     }
+
+    setCreateOpen(false)
+    resetForm()
+    onEditingChange?.(null)
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -73,15 +106,26 @@ export function SubmitProjectDialog({ onAdd }: SubmitProjectDialogProps) {
       return
     }
 
-    try {
-      await onAdd({
-        id: createProjectId(),
-        link: `https://github.com/${parsedRepo.owner}/${parsedRepo.repo}`,
-        finished: form.finished,
-      })
+    const details = {
+      link: `https://github.com/${parsedRepo.owner}/${parsedRepo.repo}`,
+      finished: form.finished,
+    }
 
-      setOpen(false)
-      resetForm()
+    try {
+      if (editingProject) {
+        if (!onUpdate) return
+        await onUpdate({
+          ...details,
+          id: editingProject.id,
+        })
+      } else {
+        await onAdd({
+          ...details,
+          id: createProjectId(),
+        })
+      }
+
+      handleOpenChange(false)
     } catch {
       // Error is surfaced by the projects hook / parent UI.
     }
@@ -102,9 +146,13 @@ export function SubmitProjectDialog({ onAdd }: SubmitProjectDialogProps) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Submit Project</DialogTitle>
+          <DialogTitle>
+            {isEditing ? "Edit Project" : "Submit Project"}
+          </DialogTitle>
           <DialogDescription>
-            Add a GitHub repository to the officer portal.
+            {isEditing
+              ? "Update this GitHub repository on the officer portal."
+              : "Add a GitHub repository to the officer portal."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -168,7 +216,9 @@ export function SubmitProjectDialog({ onAdd }: SubmitProjectDialogProps) {
             >
               Cancel
             </Button>
-            <Button type="submit">Submit</Button>
+            <Button type="submit">
+              {isEditing ? "Save Changes" : "Submit"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

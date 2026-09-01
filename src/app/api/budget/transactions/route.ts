@@ -73,6 +73,35 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PUT(request: Request) {
+  const auth = await requireApiSession()
+  if (!auth.ok) return auth.response
+
+  try {
+    const body = await request.json()
+
+    if (!isBudgetTransaction(body)) {
+      return auth.applyCookies(
+        NextResponse.json(
+          { error: "Invalid budget transaction" },
+          { status: 400 },
+        ),
+      )
+    }
+
+    const transaction = await putBudgetTransaction(body)
+    return auth.applyCookies(NextResponse.json({ transaction }))
+  } catch (error) {
+    console.error("Failed to update budget transaction", error)
+    return auth.applyCookies(
+      NextResponse.json(
+        { error: "Failed to update budget transaction" },
+        { status: 500 },
+      ),
+    )
+  }
+}
+
 export async function DELETE(request: Request) {
   const auth = await requireApiSession()
   if (!auth.ok) return auth.response

@@ -31,6 +31,7 @@ type BudgetStore = {
   hydrated: boolean
   setTransactions: (transactions: BudgetTransaction[]) => void
   addTransaction: (transaction: BudgetTransaction) => void
+  updateTransaction: (transaction: BudgetTransaction) => void
   removeTransaction: (transactionId: string) => void
 }
 
@@ -45,6 +46,14 @@ export const useBudgetStore = create<BudgetStore>((set) => ({
   addTransaction: (transaction) =>
     set((state) => ({
       transactions: sortTransactions([transaction, ...state.transactions]),
+    })),
+  updateTransaction: (transaction) =>
+    set((state) => ({
+      transactions: sortTransactions(
+        state.transactions.map((item) =>
+          item.id === transaction.id ? transaction : item,
+        ),
+      ),
     })),
   removeTransaction: (transactionId) =>
     set((state) => ({

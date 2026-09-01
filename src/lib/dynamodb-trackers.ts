@@ -5,7 +5,11 @@ import {
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb"
 
-import type { TrackerCategory, TrackerEvent } from "@/lib/tracker-data"
+import {
+  sortTrackerEvents,
+  type TrackerCategory,
+  type TrackerEvent,
+} from "@/lib/tracker-data"
 import { docClient, getTableName } from "@/lib/dynamodb"
 
 const EVENT_PK_PREFIX = "EVENT#"
@@ -68,7 +72,11 @@ export async function listTrackerEvents(): Promise<
     trackers[parsed.category].push(parsed.event)
   }
 
-  return trackers
+  return {
+    events: sortTrackerEvents(trackers.events),
+    posts: sortTrackerEvents(trackers.posts),
+    projects: sortTrackerEvents(trackers.projects),
+  }
 }
 
 export async function putTrackerEvent(

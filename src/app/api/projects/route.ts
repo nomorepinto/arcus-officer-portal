@@ -64,6 +64,36 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PUT(request: Request) {
+  const auth = await requireApiSession()
+  if (!auth.ok) return auth.response
+
+  try {
+    const body = await request.json()
+
+    if (!isProject(body) || !body.id.trim() || !parseGitHubRepoUrl(body.link)) {
+      return auth.applyCookies(
+        NextResponse.json({ error: "Invalid project" }, { status: 400 }),
+      )
+    }
+
+    const project = await putProject({
+      id: body.id.trim(),
+      link: body.link.trim(),
+      finished: body.finished,
+    })
+    return auth.applyCookies(NextResponse.json({ project }))
+  } catch (error) {
+    console.error("Failed to update project", error)
+    return auth.applyCookies(
+      NextResponse.json(
+        { error: "Failed to update project" },
+        { status: 500 },
+      ),
+    )
+  }
+}
+
 export async function DELETE(request: Request) {
   const auth = await requireApiSession()
   if (!auth.ok) return auth.response

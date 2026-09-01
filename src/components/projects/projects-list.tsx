@@ -1,6 +1,12 @@
 "use client"
 
-import { ChevronDownIcon, FolderGit2Icon, TrashIcon } from "lucide-react"
+import { useState } from "react"
+import {
+  ChevronDownIcon,
+  FolderGit2Icon,
+  PencilIcon,
+  TrashIcon,
+} from "lucide-react"
 
 import { GitHubProjectCard } from "@/components/projects/github-project-card"
 import { SubmitProjectDialog } from "@/components/projects/submit-project-dialog"
@@ -15,6 +21,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import {
@@ -32,6 +39,7 @@ type ProjectSectionProps = {
   title: string
   emptyMessage: string
   projects: Project[]
+  onEdit: (project: Project) => void
   onDelete: (projectId: string) => void
 }
 
@@ -39,6 +47,7 @@ function ProjectSection({
   title,
   emptyMessage,
   projects,
+  onEdit,
   onDelete,
 }: ProjectSectionProps) {
   return (
@@ -77,6 +86,15 @@ function ProjectSection({
                 </ContextMenuTrigger>
                 <ContextMenuContent>
                   <ContextMenuItem
+                    onClick={() => {
+                      onEdit(project)
+                    }}
+                  >
+                    <PencilIcon />
+                    Edit
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
                     variant="destructive"
                     onClick={() => {
                       void onDelete(project.id)
@@ -96,8 +114,9 @@ function ProjectSection({
 }
 
 export function ProjectsList() {
-  const { projects, isLoading, error, addProject, deleteProject } =
+  const { projects, isLoading, error, addProject, updateProject, deleteProject } =
     useProjects()
+  const [editingProject, setEditingProject] = useState<Project | null>(null)
   const unfinishedProjects = projects.filter((project) => !project.finished)
   const finishedProjects = projects.filter((project) => project.finished)
 
@@ -125,6 +144,7 @@ export function ProjectsList() {
             title="Unfinished projects"
             emptyMessage="No unfinished projects."
             projects={unfinishedProjects}
+            onEdit={setEditingProject}
             onDelete={deleteProject}
           />
           <Separator />
@@ -132,11 +152,17 @@ export function ProjectsList() {
             title="Finished projects"
             emptyMessage="No finished projects."
             projects={finishedProjects}
+            onEdit={setEditingProject}
             onDelete={deleteProject}
           />
         </div>
       )}
-      <SubmitProjectDialog onAdd={addProject} />
+      <SubmitProjectDialog
+        onAdd={addProject}
+        onUpdate={updateProject}
+        editingProject={editingProject}
+        onEditingChange={setEditingProject}
+      />
     </div>
   )
 }

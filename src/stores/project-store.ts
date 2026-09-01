@@ -20,6 +20,7 @@ type ProjectStore = {
   hydrated: boolean
   setProjects: (projects: Project[]) => void
   addProject: (project: Project) => void
+  updateProject: (project: Project) => void
   removeProject: (projectId: string) => void
 }
 
@@ -34,6 +35,12 @@ export const useProjectStore = create<ProjectStore>((set) => ({
   addProject: (project) =>
     set((state) => ({
       projects: [project, ...state.projects],
+    })),
+  updateProject: (project) =>
+    set((state) => ({
+      projects: state.projects.map((item) =>
+        item.id === project.id ? project : item,
+      ),
     })),
   removeProject: (projectId) =>
     set((state) => ({

@@ -15,21 +15,19 @@
  */
 import { create } from "zustand"
 
-import type { TrackerCategory, TrackerEvent } from "@/lib/tracker-data"
-
-function sortEvents(events: TrackerEvent[]) {
-  return [...events].sort((left, right) =>
-    left.targetDate.localeCompare(right.targetDate),
-  )
-}
+import {
+  sortTrackerEvents,
+  type TrackerCategory,
+  type TrackerEvent,
+} from "@/lib/tracker-data"
 
 function sortTrackers(
   trackers: Record<TrackerCategory, TrackerEvent[]>,
 ): Record<TrackerCategory, TrackerEvent[]> {
   return {
-    events: sortEvents(trackers.events),
-    posts: sortEvents(trackers.posts),
-    projects: sortEvents(trackers.projects),
+    events: sortTrackerEvents(trackers.events),
+    posts: sortTrackerEvents(trackers.posts),
+    projects: sortTrackerEvents(trackers.projects),
   }
 }
 
@@ -38,6 +36,7 @@ type TrackerStore = {
   hydrated: boolean
   setTrackers: (trackers: Record<TrackerCategory, TrackerEvent[]>) => void
   addEvent: (category: TrackerCategory, event: TrackerEvent) => void
+  updateEvent: (category: TrackerCategory, event: TrackerEvent) => void
   removeEvent: (category: TrackerCategory, eventId: string) => void
   toggleEventCompletion: (
     category: TrackerCategory,
@@ -62,7 +61,18 @@ export const useTrackerStore = create<TrackerStore>((set) => ({
     set((state) => ({
       trackers: {
         ...state.trackers,
-        [category]: sortEvents([event, ...state.trackers[category]]),
+        [category]: sortTrackerEvents([event, ...state.trackers[category]]),
+      },
+    })),
+  updateEvent: (category, event) =>
+    set((state) => ({
+      trackers: {
+        ...state.trackers,
+        [category]: sortTrackerEvents(
+          state.trackers[category].map((item) =>
+            item.id === event.id ? event : item,
+          ),
+        ),
       },
     })),
   removeEvent: (category, eventId) =>
