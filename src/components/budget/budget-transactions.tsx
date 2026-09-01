@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { PencilIcon, TrashIcon } from "lucide-react"
 
-import { AddTransactionDialog } from "@/components/budget/add-transaction-dialog"
+import { AddTransactionDialog, EditTransactionDialog } from "@/components/budget/add-transaction-dialog"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
@@ -138,13 +138,13 @@ export function BudgetTransactions({ className }: BudgetTransactionsProps) {
         )}
       </CardContent>
       <CardFooter>
-        <AddTransactionDialog
-          onAdd={addTransaction}
-          onUpdate={updateTransaction}
-          editingTransaction={editingTransaction}
-          onEditingChange={setEditingTransaction}
-        />
+        <AddTransactionDialog onAdd={addTransaction} />
       </CardFooter>
+      <EditTransactionDialog
+        transaction={editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+        onUpdate={updateTransaction}
+      />
     </Card>
   )
 }

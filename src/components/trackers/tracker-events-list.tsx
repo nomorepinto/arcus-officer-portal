@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { PencilIcon, TrashIcon } from "lucide-react"
 
-import { AddEventDialog } from "@/components/trackers/add-event-dialog"
+import { AddEventDialog, EditEventDialog } from "@/components/trackers/add-event-dialog"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Card,
@@ -147,13 +147,13 @@ export function TrackerEventsList({
         )}
       </CardContent>
       <CardFooter>
-        <AddEventDialog
-          onAdd={handleAddEvent}
-          onUpdate={handleUpdateEvent}
-          editingEvent={editingEvent}
-          onEditingChange={setEditingEvent}
-        />
+        <AddEventDialog onAdd={handleAddEvent} />
       </CardFooter>
+      <EditEventDialog
+        event={editingEvent}
+        onClose={() => setEditingEvent(null)}
+        onUpdate={handleUpdateEvent}
+      />
     </Card>
   )
 }

@@ -27,9 +27,6 @@ import {
 
 type AddEventDialogProps = {
   onAdd: (event: TrackerEvent) => void | Promise<void>
-  onUpdate?: (event: TrackerEvent) => void | Promise<void>
-  editingEvent?: TrackerEvent | null
-  onEditingChange?: (event: TrackerEvent | null) => void
 }
 
 type FormState = {
@@ -49,30 +46,75 @@ function formFromEvent(event: TrackerEvent): FormState {
   }
 }
 
-export function AddEventDialog({
-  onAdd,
-  onUpdate,
-  editingEvent = null,
-  onEditingChange,
-}: AddEventDialogProps) {
-  const [createOpen, setCreateOpen] = useState(false)
-  const [form, setForm] = useState<FormState>(emptyFormState)
-  const [showErrors, setShowErrors] = useState(false)
-  const [filledForId, setFilledForId] = useState<string | null>(null)
+function EventFormFields({
+  idPrefix,
+  form,
+  setForm,
+  showErrors,
+}: {
+  idPrefix: string
+  form: FormState
+  setForm: React.Dispatch<React.SetStateAction<FormState>>
+  showErrors: boolean
+}) {
+  return (
+    <FieldGroup>
+      <Field data-invalid={showErrors && !form.name.trim()}>
+        <FieldLabel htmlFor={`${idPrefix}-name`}>Event</FieldLabel>
+        <Input
+          id={`${idPrefix}-name`}
+          value={form.name}
+          aria-invalid={showErrors && !form.name.trim()}
+          placeholder="Quarterly budget review"
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              name: event.target.value,
+            }))
+          }
+        />
+        {showErrors && !form.name.trim() ? (
+          <FieldError>Event name is required.</FieldError>
+        ) : null}
+      </Field>
 
-  const isEditing = editingEvent != null
-  const open = createOpen || isEditing
-  const editingId = editingEvent?.id ?? null
+      <Field data-invalid={showErrors && !form.targetDate}>
+        <FieldLabel htmlFor={`${idPrefix}-target-date`}>Target date</FieldLabel>
+        <Input
+          id={`${idPrefix}-target-date`}
+          type="date"
+          value={form.targetDate}
+          aria-invalid={showErrors && !form.targetDate}
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              targetDate: event.target.value,
+            }))
+          }
+        />
+        {showErrors && !form.targetDate ? (
+          <FieldError>Target date is required.</FieldError>
+        ) : null}
+      </Field>
+    </FieldGroup>
+  )
+}
 
-  if (editingId !== filledForId) {
-    setFilledForId(editingId)
-    if (editingEvent) {
-      setForm(formFromEvent(editingEvent))
-      setShowErrors(false)
-    }
+function getEventDetails(form: FormState) {
+  if (!form.name.trim() || !form.targetDate) {
+    return null
   }
 
-  const isInvalid = !form.name.trim() || !form.targetDate
+  return {
+    name: form.name.trim(),
+    targetDate: form.targetDate,
+  }
+}
+
+export function AddEventDialog({ onAdd }: AddEventDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState<FormState>(emptyFormState)
+  const [showErrors, setShowErrors] = useState(false)
 
   function resetForm() {
     setForm(emptyFormState)
@@ -80,46 +122,28 @@ export function AddEventDialog({
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    if (nextOpen) {
-      if (!isEditing) {
-        setCreateOpen(true)
-      }
-      return
-    }
+    setOpen(nextOpen)
 
-    setCreateOpen(false)
-    resetForm()
-    onEditingChange?.(null)
+    if (!nextOpen) {
+      resetForm()
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowErrors(true)
 
-    if (isInvalid) {
+    const details = getEventDetails(form)
+    if (!details) {
       return
     }
 
-    const details = {
-      name: form.name.trim(),
-      targetDate: form.targetDate,
-    }
-
     try {
-      if (editingEvent) {
-        if (!onUpdate) return
-        await onUpdate({
-          ...details,
-          id: editingEvent.id,
-          completed: editingEvent.completed,
-        })
-      } else {
-        await onAdd({
-          ...details,
-          id: createTrackerEventId(),
-          completed: false,
-        })
-      }
+      await onAdd({
+        ...details,
+        id: createTrackerEventId(),
+        completed: false,
+      })
 
       handleOpenChange(false)
     } catch {
@@ -135,54 +159,18 @@ export function AddEventDialog({
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Event" : "Add Event"}</DialogTitle>
+          <DialogTitle>Add Event</DialogTitle>
           <DialogDescription>
-            {isEditing
-              ? "Update this tracked event and its target date."
-              : "Create a new tracked event with a target date."}
+            Create a new tracked event with a target date.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
-          <FieldGroup>
-            <Field data-invalid={showErrors && !form.name.trim()}>
-              <FieldLabel htmlFor="event-name">Event</FieldLabel>
-              <Input
-                id="event-name"
-                value={form.name}
-                aria-invalid={showErrors && !form.name.trim()}
-                placeholder="Quarterly budget review"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    name: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && !form.name.trim() ? (
-                <FieldError>Event name is required.</FieldError>
-              ) : null}
-            </Field>
-
-            <Field data-invalid={showErrors && !form.targetDate}>
-              <FieldLabel htmlFor="event-target-date">Target date</FieldLabel>
-              <Input
-                id="event-target-date"
-                type="date"
-                value={form.targetDate}
-                aria-invalid={showErrors && !form.targetDate}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    targetDate: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && !form.targetDate ? (
-                <FieldError>Target date is required.</FieldError>
-              ) : null}
-            </Field>
-          </FieldGroup>
-
+          <EventFormFields
+            idPrefix="add-event"
+            form={form}
+            setForm={setForm}
+            showErrors={showErrors}
+          />
           <DialogFooter className="mt-4">
             <Button
               type="button"
@@ -191,12 +179,101 @@ export function AddEventDialog({
             >
               Cancel
             </Button>
-            <Button type="submit">
-              {isEditing ? "Save Changes" : "Add Event"}
-            </Button>
+            <Button type="submit">Add Event</Button>
           </DialogFooter>
         </form>
       </DialogContent>
+    </Dialog>
+  )
+}
+
+type EditEventDialogProps = {
+  event: TrackerEvent | null
+  onClose: () => void
+  onUpdate: (event: TrackerEvent) => void | Promise<void>
+}
+
+function EditEventDialogContent({
+  event,
+  onClose,
+  onUpdate,
+}: {
+  event: TrackerEvent
+  onClose: () => void
+  onUpdate: (event: TrackerEvent) => void | Promise<void>
+}) {
+  const [form, setForm] = useState<FormState>(() => formFromEvent(event))
+  const [showErrors, setShowErrors] = useState(false)
+
+  async function handleSubmit(formEvent: React.FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault()
+    setShowErrors(true)
+
+    const details = getEventDetails(form)
+    if (!details) {
+      return
+    }
+
+    try {
+      await onUpdate({
+        ...details,
+        id: event.id,
+        completed: event.completed,
+      })
+      onClose()
+    } catch {
+      // Error is surfaced by the trackers hook / parent UI.
+    }
+  }
+
+  return (
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>Edit Event</DialogTitle>
+        <DialogDescription>
+          Update this tracked event and its target date.
+        </DialogDescription>
+      </DialogHeader>
+      <form onSubmit={handleSubmit}>
+        <EventFormFields
+          idPrefix="edit-event"
+          form={form}
+          setForm={setForm}
+          showErrors={showErrors}
+        />
+        <DialogFooter className="mt-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">Save Changes</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  )
+}
+
+export function EditEventDialog({
+  event,
+  onClose,
+  onUpdate,
+}: EditEventDialogProps) {
+  return (
+    <Dialog
+      open={event != null}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          onClose()
+        }
+      }}
+    >
+      {event ? (
+        <EditEventDialogContent
+          key={event.id}
+          event={event}
+          onClose={onClose}
+          onUpdate={onUpdate}
+        />
+      ) : null}
     </Dialog>
   )
 }

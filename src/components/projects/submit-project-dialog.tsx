@@ -31,9 +31,6 @@ import { createProjectId, type Project } from "@/lib/project-data"
 
 type SubmitProjectDialogProps = {
   onAdd: (project: Project) => void | Promise<void>
-  onUpdate?: (project: Project) => void | Promise<void>
-  editingProject?: Project | null
-  onEditingChange?: (project: Project | null) => void
 }
 
 type FormState = {
@@ -53,32 +50,91 @@ function formFromProject(project: Project): FormState {
   }
 }
 
-export function SubmitProjectDialog({
-  onAdd,
-  onUpdate,
-  editingProject = null,
-  onEditingChange,
-}: SubmitProjectDialogProps) {
-  const [createOpen, setCreateOpen] = useState(false)
-  const [form, setForm] = useState<FormState>(emptyFormState)
-  const [showErrors, setShowErrors] = useState(false)
-  const [filledForId, setFilledForId] = useState<string | null>(null)
+function ProjectFormFields({
+  idPrefix,
+  form,
+  setForm,
+  showErrors,
+}: {
+  idPrefix: string
+  form: FormState
+  setForm: React.Dispatch<React.SetStateAction<FormState>>
+  showErrors: boolean
+}) {
+  const githubUrl = form.githubUrl.trim()
+  const isInvalid = !isGitHubProjectLink(githubUrl)
 
-  const isEditing = editingProject != null
-  const open = createOpen || isEditing
-  const editingId = editingProject?.id ?? null
+  return (
+    <FieldGroup>
+      <Field data-invalid={showErrors && isInvalid}>
+        <FieldLabel htmlFor={`${idPrefix}-github-repo-url`}>
+          GitHub repository
+        </FieldLabel>
+        <Input
+          id={`${idPrefix}-github-repo-url`}
+          inputMode="url"
+          autoComplete="url"
+          placeholder="https://github.com/owner/repo"
+          value={form.githubUrl}
+          aria-invalid={showErrors && isInvalid}
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              githubUrl: event.target.value,
+            }))
+          }
+        />
+        {showErrors && isInvalid ? (
+          <FieldError>
+            {githubUrl
+              ? "Only GitHub repository links are accepted (github.com/owner/repo)."
+              : "GitHub repository URL is required."}
+          </FieldError>
+        ) : (
+          <FieldDescription>
+            Must be a github.com owner/repo link.
+          </FieldDescription>
+        )}
+      </Field>
 
-  if (editingId !== filledForId) {
-    setFilledForId(editingId)
-    if (editingProject) {
-      setForm(formFromProject(editingProject))
-      setShowErrors(false)
-    }
-  }
+      <Field orientation="horizontal">
+        <Checkbox
+          id={`${idPrefix}-finished`}
+          checked={form.finished}
+          onCheckedChange={(checked) =>
+            setForm((current) => ({
+              ...current,
+              finished: checked === true,
+            }))
+          }
+        />
+        <FieldContent>
+          <FieldLabel htmlFor={`${idPrefix}-finished`}>Finished</FieldLabel>
+          <FieldDescription>Mark this project as complete.</FieldDescription>
+        </FieldContent>
+      </Field>
+    </FieldGroup>
+  )
+}
 
+function getProjectDetails(form: FormState) {
   const githubUrl = form.githubUrl.trim()
   const parsedRepo = parseGitHubRepoUrl(githubUrl)
-  const isInvalid = !isGitHubProjectLink(githubUrl)
+
+  if (!isGitHubProjectLink(githubUrl) || !parsedRepo) {
+    return null
+  }
+
+  return {
+    link: `https://github.com/${parsedRepo.owner}/${parsedRepo.repo}`,
+    finished: form.finished,
+  }
+}
+
+export function SubmitProjectDialog({ onAdd }: SubmitProjectDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState<FormState>(emptyFormState)
+  const [showErrors, setShowErrors] = useState(false)
 
   function resetForm() {
     setForm(emptyFormState)
@@ -86,44 +142,27 @@ export function SubmitProjectDialog({
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    if (nextOpen) {
-      if (!isEditing) {
-        setCreateOpen(true)
-      }
-      return
-    }
+    setOpen(nextOpen)
 
-    setCreateOpen(false)
-    resetForm()
-    onEditingChange?.(null)
+    if (!nextOpen) {
+      resetForm()
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowErrors(true)
 
-    if (isInvalid || !parsedRepo) {
+    const details = getProjectDetails(form)
+    if (!details) {
       return
     }
 
-    const details = {
-      link: `https://github.com/${parsedRepo.owner}/${parsedRepo.repo}`,
-      finished: form.finished,
-    }
-
     try {
-      if (editingProject) {
-        if (!onUpdate) return
-        await onUpdate({
-          ...details,
-          id: editingProject.id,
-        })
-      } else {
-        await onAdd({
-          ...details,
-          id: createProjectId(),
-        })
-      }
+      await onAdd({
+        ...details,
+        id: createProjectId(),
+      })
 
       handleOpenChange(false)
     } catch {
@@ -146,68 +185,18 @@ export function SubmitProjectDialog({
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Edit Project" : "Submit Project"}
-          </DialogTitle>
+          <DialogTitle>Submit Project</DialogTitle>
           <DialogDescription>
-            {isEditing
-              ? "Update this GitHub repository on the officer portal."
-              : "Add a GitHub repository to the officer portal."}
+            Add a GitHub repository to the officer portal.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
-          <FieldGroup>
-            <Field data-invalid={showErrors && isInvalid}>
-              <FieldLabel htmlFor="github-repo-url">
-                GitHub repository
-              </FieldLabel>
-              <Input
-                id="github-repo-url"
-                inputMode="url"
-                autoComplete="url"
-                placeholder="https://github.com/owner/repo"
-                value={form.githubUrl}
-                aria-invalid={showErrors && isInvalid}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    githubUrl: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && isInvalid ? (
-                <FieldError>
-                  {githubUrl
-                    ? "Only GitHub repository links are accepted (github.com/owner/repo)."
-                    : "GitHub repository URL is required."}
-                </FieldError>
-              ) : (
-                <FieldDescription>
-                  Must be a github.com owner/repo link.
-                </FieldDescription>
-              )}
-            </Field>
-
-            <Field orientation="horizontal">
-              <Checkbox
-                id="project-finished"
-                checked={form.finished}
-                onCheckedChange={(checked) =>
-                  setForm((current) => ({
-                    ...current,
-                    finished: checked === true,
-                  }))
-                }
-              />
-              <FieldContent>
-                <FieldLabel htmlFor="project-finished">Finished</FieldLabel>
-                <FieldDescription>
-                  Mark this project as complete.
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          </FieldGroup>
-
+          <ProjectFormFields
+            idPrefix="submit-project"
+            form={form}
+            setForm={setForm}
+            showErrors={showErrors}
+          />
           <DialogFooter className="mt-4">
             <Button
               type="button"
@@ -216,12 +205,100 @@ export function SubmitProjectDialog({
             >
               Cancel
             </Button>
-            <Button type="submit">
-              {isEditing ? "Save Changes" : "Submit"}
-            </Button>
+            <Button type="submit">Submit</Button>
           </DialogFooter>
         </form>
       </DialogContent>
+    </Dialog>
+  )
+}
+
+type EditProjectDialogProps = {
+  project: Project | null
+  onClose: () => void
+  onUpdate: (project: Project) => void | Promise<void>
+}
+
+function EditProjectDialogContent({
+  project,
+  onClose,
+  onUpdate,
+}: {
+  project: Project
+  onClose: () => void
+  onUpdate: (project: Project) => void | Promise<void>
+}) {
+  const [form, setForm] = useState<FormState>(() => formFromProject(project))
+  const [showErrors, setShowErrors] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setShowErrors(true)
+
+    const details = getProjectDetails(form)
+    if (!details) {
+      return
+    }
+
+    try {
+      await onUpdate({
+        ...details,
+        id: project.id,
+      })
+      onClose()
+    } catch {
+      // Error is surfaced by the projects hook / parent UI.
+    }
+  }
+
+  return (
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>Edit Project</DialogTitle>
+        <DialogDescription>
+          Update this GitHub repository on the officer portal.
+        </DialogDescription>
+      </DialogHeader>
+      <form onSubmit={handleSubmit}>
+        <ProjectFormFields
+          idPrefix="edit-project"
+          form={form}
+          setForm={setForm}
+          showErrors={showErrors}
+        />
+        <DialogFooter className="mt-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">Save Changes</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  )
+}
+
+export function EditProjectDialog({
+  project,
+  onClose,
+  onUpdate,
+}: EditProjectDialogProps) {
+  return (
+    <Dialog
+      open={project != null}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          onClose()
+        }
+      }}
+    >
+      {project ? (
+        <EditProjectDialogContent
+          key={project.id}
+          project={project}
+          onClose={onClose}
+          onUpdate={onUpdate}
+        />
+      ) : null}
     </Dialog>
   )
 }

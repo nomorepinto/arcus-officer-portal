@@ -38,9 +38,6 @@ import {
 
 type AddTransactionDialogProps = {
   onAdd: (transaction: BudgetTransaction) => void | Promise<void>
-  onUpdate?: (transaction: BudgetTransaction) => void | Promise<void>
-  editingTransaction?: BudgetTransaction | null
-  onEditingChange?: (transaction: BudgetTransaction | null) => void
 }
 
 type FormState = {
@@ -69,38 +66,166 @@ function formFromTransaction(transaction: BudgetTransaction): FormState {
   }
 }
 
-export function AddTransactionDialog({
-  onAdd,
-  onUpdate,
-  editingTransaction = null,
-  onEditingChange,
-}: AddTransactionDialogProps) {
-  const [createOpen, setCreateOpen] = useState(false)
-  const [form, setForm] = useState<FormState>(emptyFormState)
-  const [showErrors, setShowErrors] = useState(false)
-  const [filledForId, setFilledForId] = useState<string | null>(null)
-
-  const isEditing = editingTransaction != null
-  const open = createOpen || isEditing
-  const editingId = editingTransaction?.id ?? null
-
-  if (editingId !== filledForId) {
-    setFilledForId(editingId)
-    if (editingTransaction) {
-      setForm(formFromTransaction(editingTransaction))
-      setShowErrors(false)
-    }
-  }
-
+function TransactionFormFields({
+  idPrefix,
+  form,
+  setForm,
+  showErrors,
+}: {
+  idPrefix: string
+  form: FormState
+  setForm: React.Dispatch<React.SetStateAction<FormState>>
+  showErrors: boolean
+}) {
   const parsedAmount = Number(form.amount)
   const isAmountInvalid =
     form.amount.trim() === "" || Number.isNaN(parsedAmount) || parsedAmount === 0
-  const isInvalid =
+
+  return (
+    <FieldGroup>
+      <Field data-invalid={showErrors && !form.date}>
+        <FieldLabel htmlFor={`${idPrefix}-date`}>Date</FieldLabel>
+        <Input
+          id={`${idPrefix}-date`}
+          type="date"
+          value={form.date}
+          aria-invalid={showErrors && !form.date}
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              date: event.target.value,
+            }))
+          }
+        />
+        {showErrors && !form.date ? (
+          <FieldError>Date is required.</FieldError>
+        ) : null}
+      </Field>
+
+      <Field data-invalid={showErrors && !form.description.trim()}>
+        <FieldLabel htmlFor={`${idPrefix}-description`}>Description</FieldLabel>
+        <Input
+          id={`${idPrefix}-description`}
+          value={form.description}
+          aria-invalid={showErrors && !form.description.trim()}
+          placeholder="Office supplies restock"
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              description: event.target.value,
+            }))
+          }
+        />
+        {showErrors && !form.description.trim() ? (
+          <FieldError>Description is required.</FieldError>
+        ) : null}
+      </Field>
+
+      <Field data-invalid={showErrors && !form.category.trim()}>
+        <FieldLabel htmlFor={`${idPrefix}-category`}>Category</FieldLabel>
+        <Input
+          id={`${idPrefix}-category`}
+          value={form.category}
+          aria-invalid={showErrors && !form.category.trim()}
+          placeholder="Operations"
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              category: event.target.value,
+            }))
+          }
+        />
+        {showErrors && !form.category.trim() ? (
+          <FieldError>Category is required.</FieldError>
+        ) : null}
+      </Field>
+
+      <Field data-invalid={showErrors && !form.type}>
+        <FieldLabel htmlFor={`${idPrefix}-type`}>Type</FieldLabel>
+        <Select
+          value={form.type}
+          onValueChange={(value) =>
+            setForm((current) => ({
+              ...current,
+              type: (value ?? "") as BudgetTransactionType | "",
+            }))
+          }
+        >
+          <SelectTrigger
+            id={`${idPrefix}-type`}
+            className="w-full"
+            aria-invalid={showErrors && !form.type}
+          >
+            <SelectValue placeholder="Select a type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {transactionTypeOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        {showErrors && !form.type ? (
+          <FieldError>Type is required.</FieldError>
+        ) : null}
+      </Field>
+
+      <Field data-invalid={showErrors && isAmountInvalid}>
+        <FieldLabel htmlFor={`${idPrefix}-amount`}>Amount</FieldLabel>
+        <Input
+          id={`${idPrefix}-amount`}
+          type="number"
+          min="0"
+          step="0.01"
+          value={form.amount}
+          aria-invalid={showErrors && isAmountInvalid}
+          placeholder="0.00"
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              amount: event.target.value,
+            }))
+          }
+        />
+        {showErrors && isAmountInvalid ? (
+          <FieldError>Enter a valid amount.</FieldError>
+        ) : null}
+      </Field>
+    </FieldGroup>
+  )
+}
+
+function getTransactionDetails(form: FormState) {
+  const parsedAmount = Number(form.amount)
+  const isAmountInvalid =
+    form.amount.trim() === "" || Number.isNaN(parsedAmount) || parsedAmount === 0
+
+  if (
     !form.date ||
     !form.description.trim() ||
     !form.category.trim() ||
     !form.type ||
     isAmountInvalid
+  ) {
+    return null
+  }
+
+  return {
+    date: form.date,
+    description: form.description.trim(),
+    category: form.category.trim(),
+    type: form.type,
+    amount: normalizeTransactionAmount(parsedAmount, form.type),
+  }
+}
+
+export function AddTransactionDialog({ onAdd }: AddTransactionDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState<FormState>(emptyFormState)
+  const [showErrors, setShowErrors] = useState(false)
 
   function resetForm() {
     setForm(emptyFormState)
@@ -108,47 +233,27 @@ export function AddTransactionDialog({
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    if (nextOpen) {
-      if (!isEditing) {
-        setCreateOpen(true)
-      }
-      return
-    }
+    setOpen(nextOpen)
 
-    setCreateOpen(false)
-    resetForm()
-    onEditingChange?.(null)
+    if (!nextOpen) {
+      resetForm()
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowErrors(true)
 
-    if (isInvalid || !form.type) {
+    const details = getTransactionDetails(form)
+    if (!details) {
       return
     }
 
-    const details = {
-      date: form.date,
-      description: form.description.trim(),
-      category: form.category.trim(),
-      type: form.type,
-      amount: normalizeTransactionAmount(parsedAmount, form.type),
-    }
-
     try {
-      if (editingTransaction) {
-        if (!onUpdate) return
-        await onUpdate({
-          ...details,
-          id: editingTransaction.id,
-        })
-      } else {
-        await onAdd({
-          ...details,
-          id: createTransactionId(),
-        })
-      }
+      await onAdd({
+        ...details,
+        id: createTransactionId(),
+      })
 
       handleOpenChange(false)
     } catch {
@@ -164,132 +269,18 @@ export function AddTransactionDialog({
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Edit Transaction" : "Add Transaction"}
-          </DialogTitle>
+          <DialogTitle>Add Transaction</DialogTitle>
           <DialogDescription>
-            {isEditing
-              ? "Update this budget transaction for the current period."
-              : "Record a new budget transaction for the current period."}
+            Record a new budget transaction for the current period.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
-          <FieldGroup>
-            <Field data-invalid={showErrors && !form.date}>
-              <FieldLabel htmlFor="transaction-date">Date</FieldLabel>
-              <Input
-                id="transaction-date"
-                type="date"
-                value={form.date}
-                aria-invalid={showErrors && !form.date}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    date: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && !form.date ? (
-                <FieldError>Date is required.</FieldError>
-              ) : null}
-            </Field>
-
-            <Field data-invalid={showErrors && !form.description.trim()}>
-              <FieldLabel htmlFor="transaction-description">
-                Description
-              </FieldLabel>
-              <Input
-                id="transaction-description"
-                value={form.description}
-                aria-invalid={showErrors && !form.description.trim()}
-                placeholder="Office supplies restock"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    description: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && !form.description.trim() ? (
-                <FieldError>Description is required.</FieldError>
-              ) : null}
-            </Field>
-
-            <Field data-invalid={showErrors && !form.category.trim()}>
-              <FieldLabel htmlFor="transaction-category">Category</FieldLabel>
-              <Input
-                id="transaction-category"
-                value={form.category}
-                aria-invalid={showErrors && !form.category.trim()}
-                placeholder="Operations"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    category: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && !form.category.trim() ? (
-                <FieldError>Category is required.</FieldError>
-              ) : null}
-            </Field>
-
-            <Field data-invalid={showErrors && !form.type}>
-              <FieldLabel htmlFor="transaction-type">Type</FieldLabel>
-              <Select
-                value={form.type}
-                onValueChange={(value) =>
-                  setForm((current) => ({
-                    ...current,
-                    type: (value ?? "") as BudgetTransactionType | "",
-                  }))
-                }
-              >
-                <SelectTrigger
-                  id="transaction-type"
-                  className="w-full"
-                  aria-invalid={showErrors && !form.type}
-                >
-                  <SelectValue placeholder="Select a type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {transactionTypeOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              {showErrors && !form.type ? (
-                <FieldError>Type is required.</FieldError>
-              ) : null}
-            </Field>
-
-            <Field data-invalid={showErrors && isAmountInvalid}>
-              <FieldLabel htmlFor="transaction-amount">Amount</FieldLabel>
-              <Input
-                id="transaction-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.amount}
-                aria-invalid={showErrors && isAmountInvalid}
-                placeholder="0.00"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    amount: event.target.value,
-                  }))
-                }
-              />
-              {showErrors && isAmountInvalid ? (
-                <FieldError>Enter a valid amount.</FieldError>
-              ) : null}
-            </Field>
-          </FieldGroup>
-
+          <TransactionFormFields
+            idPrefix="add-transaction"
+            form={form}
+            setForm={setForm}
+            showErrors={showErrors}
+          />
           <DialogFooter className="mt-4">
             <Button
               type="button"
@@ -298,12 +289,102 @@ export function AddTransactionDialog({
             >
               Cancel
             </Button>
-            <Button type="submit">
-              {isEditing ? "Save Changes" : "Add Transaction"}
-            </Button>
+            <Button type="submit">Add Transaction</Button>
           </DialogFooter>
         </form>
       </DialogContent>
+    </Dialog>
+  )
+}
+
+type EditTransactionDialogProps = {
+  transaction: BudgetTransaction | null
+  onClose: () => void
+  onUpdate: (transaction: BudgetTransaction) => void | Promise<void>
+}
+
+function EditTransactionDialogContent({
+  transaction,
+  onClose,
+  onUpdate,
+}: {
+  transaction: BudgetTransaction
+  onClose: () => void
+  onUpdate: (transaction: BudgetTransaction) => void | Promise<void>
+}) {
+  const [form, setForm] = useState<FormState>(() =>
+    formFromTransaction(transaction),
+  )
+  const [showErrors, setShowErrors] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setShowErrors(true)
+
+    const details = getTransactionDetails(form)
+    if (!details) {
+      return
+    }
+
+    try {
+      await onUpdate({
+        ...details,
+        id: transaction.id,
+      })
+      onClose()
+    } catch {
+      // Error is surfaced by the budget hook / parent UI.
+    }
+  }
+
+  return (
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>Edit Transaction</DialogTitle>
+        <DialogDescription>
+          Update this budget transaction for the current period.
+        </DialogDescription>
+      </DialogHeader>
+      <form onSubmit={handleSubmit}>
+        <TransactionFormFields
+          idPrefix="edit-transaction"
+          form={form}
+          setForm={setForm}
+          showErrors={showErrors}
+        />
+        <DialogFooter className="mt-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">Save Changes</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  )
+}
+
+export function EditTransactionDialog({
+  transaction,
+  onClose,
+  onUpdate,
+}: EditTransactionDialogProps) {
+  return (
+    <Dialog
+      open={transaction != null}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          onClose()
+        }
+      }}
+    >
+      {transaction ? (
+        <EditTransactionDialogContent
+          key={transaction.id}
+          transaction={transaction}
+          onClose={onClose}
+          onUpdate={onUpdate}
+        />
+      ) : null}
     </Dialog>
   )
 }

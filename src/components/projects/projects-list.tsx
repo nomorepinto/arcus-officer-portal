@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 
 import { GitHubProjectCard } from "@/components/projects/github-project-card"
-import { SubmitProjectDialog } from "@/components/projects/submit-project-dialog"
+import { EditProjectDialog, SubmitProjectDialog } from "@/components/projects/submit-project-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -157,11 +157,11 @@ export function ProjectsList() {
           />
         </div>
       )}
-      <SubmitProjectDialog
-        onAdd={addProject}
+      <SubmitProjectDialog onAdd={addProject} />
+      <EditProjectDialog
+        project={editingProject}
+        onClose={() => setEditingProject(null)}
         onUpdate={updateProject}
-        editingProject={editingProject}
-        onEditingChange={setEditingProject}
       />
     </div>
   )
